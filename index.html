@@ -426,9 +426,12 @@
   <div class="card">
     <h2>👋 你好呀！</h2>
     <p>先告诉我，你叫什么名字？</p>
-    <input type="text" id="nickname-input" placeholder="输入你的名字" maxlength="12">
-    <div id="nickname-error" style="color:#e33;font-size:14px;margin-bottom:8px;min-height:20px;text-align:center"></div>
-    <button class="btn primary" id="btn-save-nickname">开始冒险！🚀</button>
+    <form id="nickname-form" onsubmit="saveNickname(); return false;" style="width:100%">
+      <input type="text" id="nickname-input" placeholder="输入你的名字" maxlength="12"
+        inputmode="text" autocomplete="off" style="width:100%">
+      <div id="nickname-error" style="color:#e33;font-size:14px;margin-bottom:8px;min-height:20px;text-align:center"></div>
+      <button type="submit" class="btn primary" id="btn-save-nickname">开始冒险！🚀</button>
+    </form>
   </div>
 </div>
 
@@ -652,9 +655,13 @@ let nickValue = '';
 })();
 
 function saveNickname() {
-  // Force-read value via multiple methods to handle Android IME
   const inp = document.getElementById('nickname-input');
-  const n = (nickValue || inp.value || '').trim();
+  inp.blur(); // 强制 IME 提交文字，再延迟读值
+  setTimeout(() => _doSaveNickname(), 150);
+}
+function _doSaveNickname() {
+  const inp = document.getElementById('nickname-input');
+  const n = (inp.value || nickValue || '').trim();
   const errEl = document.getElementById('nickname-error');
   if (!n) {
     errEl.textContent = '先填写名字哦～';
@@ -1140,16 +1147,8 @@ function resetAll() {
 // Bind click + touchend to avoid Android 300ms / IME tap issues
 function tap(el, fn) {
   if (!el) return;
-  let touched = false;
-  el.addEventListener('touchend', function(e) {
-    e.preventDefault();
-    touched = true;
-    fn(e);
-  }, { passive: false });
-  el.addEventListener('click', function(e) {
-    if (touched) { touched = false; return; }
-    fn(e);
-  });
+  // 华为/安卓兼容：只用 click，依赖 touch-action:manipulation 消除延迟
+  el.addEventListener('click', fn);
 }
 
 // =================== PWA SERVICE WORKER ===================
