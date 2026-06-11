@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+<title>数独大冒险</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; touch-action: manipulation; }
+
+  body {
+    font-family: 'Arial Rounded MT Bold', 'Comic Sans MS', Arial, sans-serif;
+    background: linear-gradient(135deg, #ffe0f0 0%, #e0f4ff 50%, #e0ffe8 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    overflow-y: auto;
+  }
+
+  h1 {
+    font-size: 28px;
+    color: #ff6b9d;
+    text-shadow: 2px 2px 0 #ffb3d0;
+    margin-bottom: 8px;
+    text-align: center;
+  }
+
+  /* ===== SCREENS ===== */
+  .screen { display: none; width: 100%; max-width: 420px; }
+  .screen.active { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+
+  /* ===== NICKNAME SCREEN ===== */
+  #nickname-screen .card {
+    background: white;
+    border-radius: 20px;
+    padding: 32px 24px;
+    text-align: center;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.1);
+    width: 100%;
+  }
+  #nickname-screen .card h2 { font-size: 24px; color: #ff6b9d; margin-bottom: 16px; }
+  #nickname-screen .card p { color: #888; margin-bottom: 20px; font-size: 15px; }
+  #nickname-input {
+    width: 100%;
+    padding: 14px 16px;
+    font-size: 18px;
+    border: 3px solid #ffb3d0;
+    border-radius: 12px;
+    outline: none;
+    text-align: center;
+    font-family: inherit;
+    margin-bottom: 16px;
+  }
+  #nickname-input:focus { border-color: #ff6b9d; }
+
+  /* ===== HOME SCREEN ===== */
+  #home-screen .greeting {
+    font-size: 18px;
+    color: #666;
+    text-align: center;
+  }
+  #home-screen .stars-display {
+    font-size: 22px;
+    color: #f5a623;
+    font-weight: bold;
+  }
+  .mode-card {
+    background: white;
+    border-radius: 20px;
+    padding: 24px;
+    width: 100%;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+    transition: transform 0.15s, box-shadow 0.15s;
+    border: 3px solid transparent;
+    text-align: center;
+  }
+  .mode-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.12); }
+  .mode-card.campaign { border-color: #a8e6cf; }
+  .mode-card.timed { border-color: #ffd3b6; }
+  .mode-card .mode-icon { font-size: 48px; margin-bottom: 8px; }
+  .mode-card h2 { font-size: 22px; color: #333; margin-bottom: 6px; }
+  .mode-card p { color: #888; font-size: 14px; }
+
+  .settings-link {
+    color: #aaa;
+    font-size: 14px;
+    cursor: pointer;
+    text-decoration: underline;
+    margin-top: 4px;
+  }
+
+  /* ===== TIMED MODE SELECT ===== */
+  #timed-select-screen h2 { font-size: 22px; color: #ff8c42; }
+  .difficulty-btn {
+    width: 100%;
+    padding: 16px;
+    border: none;
+    border-radius: 16px;
+    font-size: 18px;
+    font-family: inherit;
+    font-weight: bold;
+    cursor: pointer;
+    transition: transform 0.15s;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .difficulty-btn:hover { transform: scale(1.02); }
+  .difficulty-btn .diff-right { font-size: 14px; font-weight: normal; color: rgba(0,0,0,0.5); }
+
+  /* ===== GAME SCREEN ===== */
+  #game-screen { gap: 10px; }
+  .top-bar {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: white;
+    border-radius: 14px;
+    padding: 10px 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+  }
+  .level-info { font-size: 16px; font-weight: bold; color: #555; }
+  .stars-badge { font-size: 16px; color: #f5a623; font-weight: bold; }
+  .timer-display {
+    font-size: 20px;
+    font-weight: bold;
+    color: #ff5252;
+    min-width: 60px;
+    text-align: center;
+  }
+  .timer-display.warning { animation: pulse 0.5s infinite alternate; color: #ff1a1a; }
+  @keyframes pulse { from { opacity: 1; } to { opacity: 0.4; } }
+
+  /* Board */
+  .board-wrapper {
+    background: white;
+    border-radius: 20px;
+    padding: 16px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+  }
+  .board {
+    display: grid;
+    grid-template-columns: repeat(4, 70px);
+    grid-template-rows: repeat(4, 70px);
+    gap: 4px;
+    border: 3px solid #333;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .cell {
+    width: 70px;
+    height: 70px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    font-weight: bold;
+    cursor: pointer;
+    border: 1px solid #ccc;
+    transition: background 0.1s;
+    user-select: none;
+  }
+  /* 2x2 box borders */
+  .cell[data-row="0"] { border-top: none; }
+  .cell[data-row="3"] { border-bottom: none; }
+  .cell[data-col="0"] { border-left: none; }
+  .cell[data-col="3"] { border-right: none; }
+  .cell[data-row="1"], .cell[data-row="2"] { border-top-color: #ddd; }
+  .cell[data-col="1"], .cell[data-col="2"] { border-left-color: #ddd; }
+  /* 2×2 thick borders */
+  .cell[data-col="2"] { border-left: 2px solid #333; }
+  .cell[data-row="2"] { border-top: 2px solid #333; }
+
+  .cell.given { background: #f5f5f5; color: #e33; }
+  .cell.empty { background: white; color: #333; }
+  .cell.selected { background: #cce8ff !important; border: 2px solid #4a9fd4 !important; }
+  .cell.error { background: #ffdddd !important; color: #e33; }
+  .cell.correct-hint { background: #e8ffe8 !important; }
+
+  /* Number pad */
+  .numpad {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    width: 100%;
+  }
+  .num-btn {
+    width: 60px;
+    height: 60px;
+    font-size: 28px;
+    font-weight: bold;
+    border: none;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.1s;
+    font-family: inherit;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.15);
+  }
+  .num-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.15); }
+  .num-btn.n1 { background: #ff9eb5; color: white; }
+  .num-btn.n2 { background: #85d4a3; color: white; }
+  .num-btn.n3 { background: #80c4e9; color: white; }
+  .num-btn.n4 { background: #ffcc70; color: white; }
+  .num-btn.clear { background: #ddd; color: #666; font-size: 20px; width: 50px; }
+
+  .submit-btn {
+    width: 100%;
+    padding: 18px;
+    font-size: 22px;
+    font-weight: bold;
+    font-family: inherit;
+    background: linear-gradient(135deg, #56cc9d, #3daa7d);
+    color: white;
+    border: none;
+    border-radius: 16px;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #2a8660;
+    transition: transform 0.1s;
+  }
+  .submit-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #2a8660; }
+
+  .message-area {
+    font-size: 16px;
+    color: #e33;
+    font-weight: bold;
+    text-align: center;
+    min-height: 24px;
+    padding: 4px;
+  }
+  .message-area.success { color: #2a9d6a; }
+
+  .pause-btn {
+    background: #ffe082;
+    border: none;
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-size: 14px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .back-btn {
+    background: transparent;
+    border: none;
+    font-size: 22px;
+    cursor: pointer;
+    padding: 4px;
+  }
+
+  /* ===== PAUSE OVERLAY ===== */
+  #pause-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  #pause-overlay.show { display: flex; }
+  #pause-overlay .popup {
+    background: white;
+    border-radius: 24px;
+    padding: 40px 32px;
+    text-align: center;
+    font-size: 24px;
+    font-weight: bold;
+    color: #333;
+  }
+  #pause-overlay .popup p { font-size: 16px; color: #888; margin: 12px 0 20px; }
+
+  /* ===== CELEBRATION OVERLAY ===== */
+  #celebration-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
+  #celebration-overlay.show { display: flex; }
+  #celebration-overlay .popup {
+    background: white;
+    border-radius: 24px;
+    padding: 32px;
+    text-align: center;
+    max-width: 320px;
+    width: 90%;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.3);
+  }
+  .celebration-icon { font-size: 72px; animation: bounce 0.5s infinite alternate; }
+  @keyframes bounce { from { transform: scale(1); } to { transform: scale(1.15); } }
+  .celebration-title { font-size: 26px; font-weight: bold; color: #ff6b9d; margin: 12px 0 8px; }
+  .celebration-sub { font-size: 16px; color: #666; margin-bottom: 20px; }
+
+  /* Confetti */
+  .confetti-piece {
+    position: fixed;
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    animation: fall linear forwards;
+    z-index: 300;
+    pointer-events: none;
+  }
+  @keyframes fall {
+    0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+  }
+
+  /* ===== LEADERBOARD ===== */
+  #leaderboard-screen h2 { font-size: 22px; color: #ff8c42; }
+  .lb-tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .lb-tab {
+    padding: 6px 12px;
+    border: 2px solid #ddd;
+    border-radius: 20px;
+    font-size: 13px;
+    cursor: pointer;
+    background: white;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .lb-tab.active { background: #ff8c42; color: white; border-color: #ff8c42; }
+  .lb-table {
+    width: 100%;
+    background: white;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+  }
+  .lb-row {
+    display: grid;
+    grid-template-columns: 36px 1fr 80px 90px;
+    padding: 12px 16px;
+    align-items: center;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 14px;
+  }
+  .lb-row:last-child { border-bottom: none; }
+  .lb-row.header { background: #f9f9f9; font-weight: bold; color: #888; font-size: 12px; }
+  .lb-rank { font-weight: bold; font-size: 16px; }
+  .lb-rank.gold { color: #f5a623; }
+  .lb-rank.silver { color: #aaa; }
+  .lb-rank.bronze { color: #cd7f32; }
+  .lb-empty { text-align: center; padding: 24px; color: #aaa; font-size: 15px; }
+
+  /* ===== SETTINGS ===== */
+  #settings-screen h2 { font-size: 22px; color: #666; }
+  .settings-card {
+    background: white;
+    border-radius: 16px;
+    padding: 20px;
+    width: 100%;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+  }
+  .settings-card label { display: block; color: #888; font-size: 13px; margin-bottom: 8px; }
+  .settings-card input {
+    width: 100%;
+    padding: 12px;
+    border: 2px solid #eee;
+    border-radius: 10px;
+    font-size: 16px;
+    font-family: inherit;
+    outline: none;
+    margin-bottom: 12px;
+  }
+  .settings-card input:focus { border-color: #ff6b9d; }
+
+  /* ===== BUTTONS ===== */
+  .btn {
+    padding: 14px 28px;
+    font-size: 18px;
+    font-weight: bold;
+    font-family: inherit;
+    border: none;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: transform 0.1s;
+    width: 100%;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn.primary { background: linear-gradient(135deg, #ff6b9d, #ff4477); color: white; box-shadow: 0 4px 0 #cc2255; }
+  .btn.secondary { background: #f0f0f0; color: #555; }
+  .btn.orange { background: linear-gradient(135deg, #ff9a3c, #ff6b00); color: white; box-shadow: 0 4px 0 #cc4400; }
+  .btn.green { background: linear-gradient(135deg, #56cc9d, #3daa7d); color: white; box-shadow: 0 4px 0 #2a7a55; }
+
+  /* ===== PROGRESS BAR ===== */
+  .progress-bar-wrap {
+    width: 100%;
+    height: 10px;
+    background: #eee;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #ff6b9d, #ff9a3c);
+    border-radius: 10px;
+    transition: width 0.3s;
+  }
+
+  /* ===== GAME OVER TIMEOUT ===== */
+  .timeout-opts { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+</style>
+</head>
+<body>
+
+<h1>数独大冒险</h1>
+
+<!-- NICKNAME SCREEN -->
+<div id="nickname-screen" class="screen active">
+  <div class="card">
+    <h2>👋 你好呀！</h2>
+    <p>先告诉我，你叫什么名字？</p>
+    <input type="text" id="nickname-input" placeholder="输入你的名字" maxlength="12">
+    <div id="nickname-error" style="color:#e33;font-size:14px;margin-bottom:8px;min-height:20px;text-align:center"></div>
+    <button class="btn primary" id="btn-save-nickname">开始冒险！🚀</button>
+  </div>
+</div>
+
+<!-- HOME SCREEN -->
+<div id="home-screen" class="screen">
+  <div class="greeting" id="home-greeting"></div>
+  <div class="stars-display" id="home-stars"></div>
+
+  <div class="mode-card campaign" id="btn-campaign">
+    <div class="mode-icon">🗺️</div>
+    <h2>闯关模式</h2>
+    <p id="campaign-progress-text">100 关大冒险，难度慢慢增加</p>
+    <div class="progress-bar-wrap" style="margin-top:10px">
+      <div class="progress-bar-fill" id="campaign-progress-bar" style="width:0%"></div>
+    </div>
+  </div>
+
+  <div class="mode-card timed" id="btn-timed-mode">
+    <div class="mode-icon">⏱️</div>
+    <h2>计时模式</h2>
+    <p>选难度，和时间赛跑！</p>
+  </div>
+
+  <button class="btn secondary" style="margin-top:4px" id="btn-leaderboard">🏆 排行榜</button>
+  <span class="settings-link" id="btn-settings">⚙️ 设置</span>
+</div>
+
+<!-- TIMED SELECT SCREEN -->
+<div id="timed-select-screen" class="screen">
+  <button class="back-btn" id="back-from-timed">←</button>
+  <h2>⏱️ 选择难度</h2>
+  <button class="difficulty-btn" style="background:#d4f5e9" data-diff="1">🌱 简单 <span class="diff-right">4 格空 · 1 分钟 · ⭐×1</span></button>
+  <button class="difficulty-btn" style="background:#ffeedd" data-diff="2">🌸 普通 <span class="diff-right">6 格空 · 2 分钟 · ⭐×2</span></button>
+  <button class="difficulty-btn" style="background:#fff3cc" data-diff="3">⭐ 中等 <span class="diff-right">8 格空 · 3 分钟 · ⭐×3</span></button>
+  <button class="difficulty-btn" style="background:#ffe0d0" data-diff="4">🦁 困难 <span class="diff-right">10 格空 · 4 分钟 · ⭐×4</span></button>
+  <button class="difficulty-btn" style="background:#f0d4ff" data-diff="5">👑 极限 <span class="diff-right">12 格空 · 5 分钟 · ⭐×5</span></button>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="game-screen" class="screen">
+  <div class="top-bar">
+    <button class="back-btn" id="btn-exit-game">←</button>
+    <div class="level-info" id="level-info">第 1 关</div>
+    <div id="timer-wrap" style="display:none">
+      <span class="timer-display" id="timer-display">1:00</span>
+      <button class="pause-btn" id="pause-btn">⏸️</button>
+    </div>
+    <div class="stars-badge" id="game-stars"></div>
+  </div>
+
+  <div class="board-wrapper">
+    <div class="board" id="board"></div>
+  </div>
+
+  <div class="numpad">
+    <button class="num-btn n1" data-num="1">1</button>
+    <button class="num-btn n2" data-num="2">2</button>
+    <button class="num-btn n3" data-num="3">3</button>
+    <button class="num-btn n4" data-num="4">4</button>
+    <button class="num-btn clear" data-num="0">🗑️</button>
+  </div>
+
+  <button class="submit-btn" id="btn-submit">✅ 提交检查</button>
+  <div class="message-area" id="message-area"></div>
+</div>
+
+<!-- LEADERBOARD SCREEN -->
+<div id="leaderboard-screen" class="screen">
+  <button class="back-btn" id="back-from-lb">←</button>
+  <h2>🏆 排行榜</h2>
+  <div class="lb-tabs">
+    <button class="lb-tab active" data-diff="1">🌱 简单</button>
+    <button class="lb-tab" data-diff="2">🌸 普通</button>
+    <button class="lb-tab" data-diff="3">⭐ 中等</button>
+    <button class="lb-tab" data-diff="4">🦁 困难</button>
+    <button class="lb-tab" data-diff="5">👑 极限</button>
+  </div>
+  <div class="lb-table" id="lb-table"></div>
+</div>
+
+<!-- SETTINGS SCREEN -->
+<div id="settings-screen" class="screen">
+  <button class="back-btn" id="back-from-settings">←</button>
+  <h2>⚙️ 设置</h2>
+  <div class="settings-card">
+    <label>你的昵称</label>
+    <input type="text" id="settings-nickname" maxlength="12">
+    <div id="settings-nick-msg" style="font-size:14px;margin-bottom:8px;min-height:18px;text-align:center"></div>
+    <button class="btn primary" id="btn-update-nickname">保存昵称</button>
+  </div>
+  <div class="settings-card" style="margin-top:8px; text-align:center">
+    <p style="color:#888; font-size:13px; margin-bottom:12px">换个人来玩？切换后当前用户进度保留</p>
+    <button class="btn secondary" id="btn-switch-user">👤 切换用户</button>
+  </div>
+
+  <div class="settings-card" style="margin-top:8px; text-align:center">
+    <p style="color:#aaa; font-size:13px; margin-bottom:12px">重置所有进度（不可恢复）</p>
+    <div id="reset-confirm" style="display:none; margin-bottom:12px">
+      <p style="color:#e33; font-size:14px; margin-bottom:8px">确定要重置吗？不可以恢复哦！</p>
+      <button class="btn primary" id="btn-reset-yes" style="background:#e33; box-shadow:0 4px 0 #a00; margin-bottom:6px">确定重置</button>
+      <button class="btn secondary" id="btn-reset-no">取消</button>
+    </div>
+    <button class="btn secondary" style="color:#e33" id="btn-reset-all">🗑️ 重置游戏</button>
+  </div>
+</div>
+
+<!-- PAUSE OVERLAY -->
+<div id="pause-overlay">
+  <div class="popup">
+    ⏸️ 暂停啦
+    <p>棋盘已遮住，准备好了再继续！</p>
+    <button class="btn green" id="btn-resume">▶️ 继续</button>
+  </div>
+</div>
+
+<!-- CELEBRATION OVERLAY -->
+<div id="celebration-overlay">
+  <div class="popup" id="celebration-popup">
+    <div class="celebration-icon" id="cel-icon">🎉</div>
+    <div class="celebration-title" id="cel-title">太棒了！</div>
+    <div class="celebration-sub" id="cel-sub"></div>
+    <button class="btn primary" id="cel-btn">继续</button>
+  </div>
+</div>
+
+<script>
+// =================== STATE ===================
+let state = {};
+let timerInterval = null;
+let currentSelected = null; // {row, col}
+let gameMode = null; // 'campaign' | 'timed'
+let timedDifficulty = null;
+let timedSecondsLeft = 0;
+let isPaused = false;
+let puzzle = null;      // 4×4 given numbers (0=empty)
+let solution = null;    // 4×4 correct answers
+let userGrid = null;    // 4×4 user input (0=unfilled)
+let celebrationCallback = null;
+let currentLbDiff = 1;
+
+// =================== CONSTANTS ===================
+const LEVELS = [
+  null, // index 0 unused
+  // level -> blanks count
+];
+// Build level->blanks map
+const SEGMENTS = [
+  {blanks:4, from:1,  to:2},
+  {blanks:5, from:3,  to:5},
+  {blanks:6, from:6,  to:10},
+  {blanks:7, from:11, to:18},
+  {blanks:8, from:19, to:28},
+  {blanks:9, from:29, to:40},
+  {blanks:10,from:41, to:55},
+  {blanks:11,from:56, to:75},
+  {blanks:12,from:76, to:100},
+];
+const SEGMENT_NAMES = [
+  null,
+  {icon:'🌱', name:'小种子'},
+  {icon:'🌿', name:'小芽芽'},
+  {icon:'🌸', name:'小花花'},
+  {icon:'🌳', name:'大树树'},
+  {icon:'⭐', name:'小星星'},
+  {icon:'🌈', name:'彩虹侠'},
+  {icon:'🦁', name:'小勇士'},
+  {icon:'🚀', name:'小火箭'},
+  {icon:'👑', name:'数独王'},
+];
+const SEGMENT_LAST_LEVELS = [2,5,10,18,28,40,55,75,100];
+const TIMED_CONFIG = [
+  null,
+  {blanks:4, seconds:60,  reward:1, name:'🌱 简单'},
+  {blanks:6, seconds:120, reward:2, name:'🌸 普通'},
+  {blanks:8, seconds:180, reward:3, name:'⭐ 中等'},
+  {blanks:10,seconds:240, reward:4, name:'🦁 困难'},
+  {blanks:12,seconds:300, reward:5, name:'👑 极限'},
+];
+
+// =================== STORAGE ===================
+function loadState() {
+  try {
+    const s = localStorage.getItem('sudoku_state');
+    if (s) { state = JSON.parse(s); return; }
+  } catch(e) {}
+  state = { nickname: '', stars: 0, campaignLevel: 1, leaderboard: {1:[],2:[],3:[],4:[],5:[]} };
+}
+function saveState() {
+  try { localStorage.setItem('sudoku_state', JSON.stringify(state)); } catch(e) {}
+}
+
+// =================== SCREENS ===================
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if (id === 'home-screen') refreshHome();
+  if (id === 'settings-screen') {
+    document.getElementById('settings-nickname').value = state.nickname;
+  }
+}
+
+function refreshHome() {
+  document.getElementById('home-greeting').textContent = `你好，${state.nickname}！✨`;
+  document.getElementById('home-stars').textContent = `⭐ × ${state.stars}`;
+  const lvl = state.campaignLevel;
+  const prog = Math.min(100, lvl - 1);
+  document.getElementById('campaign-progress-bar').style.width = prog + '%';
+  document.getElementById('campaign-progress-text').textContent =
+    lvl > 100 ? '🎉 100 关全部通关！你是数独王！' : `进度：第 ${lvl} 关 / 100 关`;
+}
+
+// =================== NICKNAME ===================
+// Track composing state to handle Android IME input correctly
+let nickComposing = false;
+let nickValue = '';
+(function() {
+  const inp = document.getElementById('nickname-input');
+  inp.addEventListener('compositionstart', () => { nickComposing = true; });
+  inp.addEventListener('compositionend', (e) => { nickComposing = false; nickValue = e.target.value; });
+  inp.addEventListener('input', (e) => { if (!nickComposing) nickValue = e.target.value; });
+})();
+
+function saveNickname() {
+  // Force-read value via multiple methods to handle Android IME
+  const inp = document.getElementById('nickname-input');
+  const n = (nickValue || inp.value || '').trim();
+  const errEl = document.getElementById('nickname-error');
+  if (!n) {
+    errEl.textContent = '先填写名字哦～';
+    inp.focus();
+    return;
+  }
+  errEl.textContent = '';
+  // Restore saved profile if this nickname has played before
+  try {
+    const profiles = JSON.parse(localStorage.getItem('sudoku_profiles') || '{}');
+    if (profiles[n]) {
+      state = profiles[n];
+    } else {
+      state = { nickname: n, stars: 0, campaignLevel: 1, leaderboard: {1:[],2:[],3:[],4:[],5:[]} };
+    }
+  } catch(e) {
+    state = { nickname: n, stars: 0, campaignLevel: 1, leaderboard: {1:[],2:[],3:[],4:[],5:[]} };
+  }
+  state.nickname = n;
+  saveState();
+  showScreen('home-screen');
+}
+
+function updateNickname() {
+  const inp = document.getElementById('settings-nickname');
+  const n = inp.value.trim();
+  const msgEl = document.getElementById('settings-nick-msg');
+  if (!n) { msgEl.style.color = '#e33'; msgEl.textContent = '名字不能是空的哦'; return; }
+  state.nickname = n;
+  saveState();
+  msgEl.style.color = '#2a9d6a';
+  msgEl.textContent = '✅ 昵称已保存！';
+  setTimeout(() => { msgEl.textContent = ''; }, 2000);
+}
+
+// =================== SUDOKU GENERATOR ===================
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function generateSolution() {
+  // Generate a valid 4×4 Latin square (no 2×2 box constraint, just rows+cols)
+  // Use backtracking
+  const grid = [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+  function isValid(g, r, c, n) {
+    for (let i = 0; i < 4; i++) {
+      if (g[r][i] === n) return false;
+      if (g[i][c] === n) return false;
+    }
+    return true;
+  }
+  function solve(g) {
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        if (g[r][c] === 0) {
+          const nums = shuffle([1,2,3,4]);
+          for (const n of nums) {
+            if (isValid(g, r, c, n)) {
+              g[r][c] = n;
+              if (solve(g)) return true;
+              g[r][c] = 0;
+            }
+          }
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+  solve(grid);
+  return grid;
+}
+
+function generatePuzzle(blanks) {
+  const sol = generateSolution();
+  const puz = sol.map(row => [...row]);
+  // Pick random cells to blank
+  const positions = [];
+  for (let r = 0; r < 4; r++)
+    for (let c = 0; c < 4; c++)
+      positions.push([r,c]);
+  shuffle(positions);
+  for (let i = 0; i < blanks; i++) {
+    const [r,c] = positions[i];
+    puz[r][c] = 0;
+  }
+  return { puzzle: puz, solution: sol };
+}
+
+// =================== GET SEGMENT ===================
+function getSegment(level) {
+  for (let i = 0; i < SEGMENTS.length; i++) {
+    const seg = SEGMENTS[i];
+    if (level >= seg.from && level <= seg.to) return i + 1;
+  }
+  return 9;
+}
+
+function getBlanksForLevel(level) {
+  for (const seg of SEGMENTS) {
+    if (level >= seg.from && level <= seg.to) return seg.blanks;
+  }
+  return 12;
+}
+
+// =================== CAMPAIGN ===================
+function startCampaign() {
+  const lvl = state.campaignLevel;
+  if (lvl > 100) {
+    alert('🎉 你已经通关全部 100 关了！你是真正的数独王！👑');
+    return;
+  }
+  const blanks = getBlanksForLevel(lvl);
+  const generated = generatePuzzle(blanks);
+  puzzle = generated.puzzle;
+  solution = generated.solution;
+  userGrid = puzzle.map(row => [...row]);
+  gameMode = 'campaign';
+  currentSelected = null;
+
+  const segIdx = getSegment(lvl);
+  const seg = SEGMENT_NAMES[segIdx];
+  document.getElementById('level-info').textContent = `第 ${lvl} 关 · ${seg.icon} ${seg.name}`;
+  document.getElementById('game-stars').textContent = `⭐ × ${state.stars}`;
+  document.getElementById('timer-wrap').style.display = 'none';
+  document.getElementById('message-area').textContent = '';
+  document.getElementById('message-area').className = 'message-area';
+
+  renderBoard();
+  showScreen('game-screen');
+}
+
+// =================== TIMED ===================
+function startTimed(diff) {
+  const cfg = TIMED_CONFIG[diff];
+  const generated = generatePuzzle(cfg.blanks);
+  puzzle = generated.puzzle;
+  solution = generated.solution;
+  userGrid = puzzle.map(row => [...row]);
+  gameMode = 'timed';
+  timedDifficulty = diff;
+  timedSecondsLeft = cfg.seconds;
+  currentSelected = null;
+  isPaused = false;
+
+  document.getElementById('level-info').textContent = cfg.name;
+  document.getElementById('game-stars').textContent = `⭐ × ${state.stars}`;
+  document.getElementById('timer-wrap').style.display = 'flex';
+  document.getElementById('timer-wrap').style.gap = '8px';
+  document.getElementById('timer-wrap').style.alignItems = 'center';
+  document.getElementById('message-area').textContent = '';
+  document.getElementById('message-area').className = 'message-area';
+  updateTimerDisplay();
+
+  renderBoard();
+  showScreen('game-screen');
+  startTimer();
+}
+
+function startTimer() {
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    if (isPaused) return;
+    timedSecondsLeft--;
+    updateTimerDisplay();
+    if (timedSecondsLeft <= 10) {
+      document.getElementById('timer-display').classList.add('warning');
+    }
+    if (timedSecondsLeft <= 0) {
+      clearInterval(timerInterval);
+      timeOut();
+    }
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(timedSecondsLeft / 60);
+  const s = timedSecondsLeft % 60;
+  document.getElementById('timer-display').textContent = `${m}:${s.toString().padStart(2,'0')}`;
+}
+
+function togglePause() {
+  if (gameMode !== 'timed') return;
+  isPaused = !isPaused;
+  const overlay = document.getElementById('pause-overlay');
+  overlay.classList.toggle('show', isPaused);
+  document.getElementById('pause-btn').textContent = isPaused ? '▶️' : '⏸️';
+}
+
+function timeOut() {
+  showCelebration('😅', '时间到啦！', '下次加油，你一定可以的！', '再来一局', () => {
+    showScreen('timed-select-screen');
+  }, true, '换个难度', () => showScreen('timed-select-screen'));
+}
+
+function exitGame() {
+  clearInterval(timerInterval);
+  showScreen('home-screen');
+}
+
+// =================== BOARD RENDER ===================
+function renderBoard() {
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.row = r;
+      cell.dataset.col = c;
+      const val = puzzle[r][c];
+      if (val !== 0) {
+        cell.classList.add('given');
+        cell.textContent = val;
+      } else {
+        cell.classList.add('empty');
+        if (userGrid[r][c] !== 0) cell.textContent = userGrid[r][c];
+        cell.addEventListener('click', () => selectCell(r, c));
+      }
+      board.appendChild(cell);
+    }
+  }
+}
+
+function selectCell(r, c) {
+  if (puzzle[r][c] !== 0) return; // given cell
+  currentSelected = {r, c};
+  // clear all selection/error styling
+  document.querySelectorAll('.cell').forEach(el => {
+    el.classList.remove('selected', 'error');
+  });
+  getCellEl(r, c).classList.add('selected');
+}
+
+function getCellEl(r, c) {
+  return document.querySelector(`.cell[data-row="${r}"][data-col="${c}"]`);
+}
+
+function inputNum(n) {
+  if (!currentSelected) return;
+  const {r, c} = currentSelected;
+  if (puzzle[r][c] !== 0) return;
+  userGrid[r][c] = n;
+  const el = getCellEl(r, c);
+  el.textContent = n === 0 ? '' : n;
+  el.classList.remove('error');
+  document.getElementById('message-area').textContent = '';
+}
+
+// =================== SUBMIT ===================
+function submitAnswer() {
+  // Check all cells filled
+  for (let r = 0; r < 4; r++)
+    for (let c = 0; c < 4; c++)
+      if (userGrid[r][c] === 0) {
+        document.getElementById('message-area').textContent = '还有格子没填哦，填完再提交～';
+        document.getElementById('message-area').className = 'message-area';
+        return;
+      }
+
+  // Check correctness
+  let errors = 0;
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      if (puzzle[r][c] !== 0) continue;
+      const el = getCellEl(r, c);
+      if (userGrid[r][c] !== solution[r][c]) {
+        el.classList.add('error');
+        errors++;
+      } else {
+        el.classList.remove('error');
+      }
+    }
+  }
+
+  if (errors > 0) {
+    document.getElementById('message-area').textContent = `还有 ${errors} 个格子填错了，再想想～`;
+    document.getElementById('message-area').className = 'message-area';
+    return;
+  }
+
+  // All correct!
+  clearInterval(timerInterval);
+  if (gameMode === 'campaign') {
+    campaignLevelPassed();
+  } else {
+    timedLevelPassed();
+  }
+}
+
+// =================== CAMPAIGN PASS ===================
+function campaignLevelPassed() {
+  const lvl = state.campaignLevel;
+  state.stars += 1;
+  state.campaignLevel = lvl + 1;
+  saveState();
+  document.getElementById('game-stars').textContent = `⭐ × ${state.stars}`;
+
+  const isUpgrade = SEGMENT_LAST_LEVELS.includes(lvl);
+
+  if (lvl === 100) {
+    // Grand finale
+    launchConfetti(true);
+    showCelebration('👑', '恭喜！', '你是真正的👑数独王！100 关全部通关！', '回到主页', () => {
+      showScreen('home-screen');
+    });
+    return;
+  }
+
+  if (isUpgrade) {
+    const segIdx = getSegment(lvl + 1);
+    const seg = SEGMENT_NAMES[segIdx];
+    launchConfetti(false);
+    showCelebration('🎊', '你升级啦！', `${seg.icon} ${seg.name}来了！`, '继续闯关', () => {
+      startCampaign();
+    });
+  } else {
+    // Normal pass
+    showCelebration('🌟', '太棒了！', `第 ${lvl} 关通过！⭐ +1`, '下一关', () => {
+      startCampaign();
+    });
+    launchConfetti(false);
+  }
+}
+
+// =================== TIMED PASS ===================
+function timedLevelPassed() {
+  const cfg = TIMED_CONFIG[timedDifficulty];
+  const elapsed = cfg.seconds - timedSecondsLeft;
+  const reward = cfg.reward;
+
+  state.stars += reward;
+  saveState();
+
+  // Save to leaderboard
+  const lb = state.leaderboard[timedDifficulty];
+  lb.push({ name: state.nickname, time: elapsed, date: new Date().toLocaleDateString('zh-CN') });
+  lb.sort((a, b) => a.time - b.time);
+  if (lb.length > 10) lb.splice(10);
+  saveState();
+
+  const mins = Math.floor(elapsed / 60);
+  const secs = elapsed % 60;
+  const timeStr = mins > 0 ? `${mins} 分 ${secs} 秒` : `${secs} 秒`;
+
+  launchConfetti(false);
+  showCelebration('⭐', '答对了！', `用时 ${timeStr}，获得 ⭐×${reward}！`, '再来一局', () => {
+    startTimed(timedDifficulty);
+  }, true, '回主页', () => showScreen('home-screen'));
+}
+
+// =================== CELEBRATION ===================
+function showCelebration(icon, title, sub, btn1Text, btn1CB, hasBtn2, btn2Text, btn2CB) {
+  document.getElementById('cel-icon').textContent = icon;
+  document.getElementById('cel-title').textContent = title;
+  document.getElementById('cel-sub').textContent = sub;
+  const btn = document.getElementById('cel-btn');
+  btn.textContent = btn1Text;
+  celebrationCallback = btn1CB;
+
+  const popup = document.getElementById('celebration-popup');
+  // Remove extra button if exists
+  const existingBtn2 = document.getElementById('cel-btn2');
+  if (existingBtn2) existingBtn2.remove();
+
+  if (hasBtn2 && btn2Text) {
+    const btn2 = document.createElement('button');
+    btn2.id = 'cel-btn2';
+    btn2.className = 'btn secondary';
+    btn2.style.marginTop = '8px';
+    btn2.textContent = btn2Text;
+    btn2.onclick = () => {
+      closeCelebration();
+      btn2CB && btn2CB();
+    };
+    popup.appendChild(btn2);
+  }
+
+  document.getElementById('celebration-overlay').classList.add('show');
+}
+
+function celebrationNext() {
+  closeCelebration();
+  celebrationCallback && celebrationCallback();
+}
+
+function closeCelebration() {
+  document.getElementById('celebration-overlay').classList.remove('show');
+  // Remove confetti
+  document.querySelectorAll('.confetti-piece').forEach(el => el.remove());
+}
+
+// =================== CONFETTI ===================
+function launchConfetti(grand) {
+  const colors = ['#ff6b9d','#ff9a3c','#56cc9d','#4a9fd4','#f5a623','#a78bfa'];
+  const count = grand ? 80 : 40;
+  for (let i = 0; i < count; i++) {
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.className = 'confetti-piece';
+      el.style.left = Math.random() * 100 + 'vw';
+      el.style.top = '-20px';
+      el.style.background = colors[Math.floor(Math.random() * colors.length)];
+      el.style.width = (8 + Math.random() * 12) + 'px';
+      el.style.height = (8 + Math.random() * 12) + 'px';
+      el.style.animationDuration = (1.5 + Math.random() * 2) + 's';
+      el.style.animationDelay = (Math.random() * 0.5) + 's';
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 4000);
+    }, i * 30);
+  }
+}
+
+// =================== LEADERBOARD ===================
+function selectLbTab(diff) {
+  currentLbDiff = diff;
+  document.querySelectorAll('.lb-tab').forEach(t => {
+    t.classList.toggle('active', parseInt(t.dataset.diff) === diff);
+  });
+  renderLeaderboard();
+}
+
+function renderLeaderboard() {
+  const diff = currentLbDiff;
+  const lb = state.leaderboard[diff] || [];
+  const table = document.getElementById('lb-table');
+  const ranks = ['🥇','🥈','🥉'];
+
+  if (lb.length === 0) {
+    table.innerHTML = '<div class="lb-empty">还没有记录，快去挑战吧！</div>';
+    return;
+  }
+
+  let html = '<div class="lb-row header"><div>名次</div><div>昵称</div><div>用时</div><div>日期</div></div>';
+  lb.forEach((entry, i) => {
+    const rankStr = i < 3 ? ranks[i] : `${i+1}`;
+    const rankClass = i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : '';
+    const mins = Math.floor(entry.time / 60);
+    const secs = entry.time % 60;
+    const timeStr = mins > 0 ? `${mins}:${secs.toString().padStart(2,'0')}` : `0:${secs.toString().padStart(2,'0')}`;
+    html += `<div class="lb-row">
+      <div class="lb-rank ${rankClass}">${rankStr}</div>
+      <div>${entry.name}</div>
+      <div>${timeStr}</div>
+      <div>${entry.date}</div>
+    </div>`;
+  });
+  table.innerHTML = html;
+}
+
+// =================== SETTINGS ===================
+function resetAll() {
+  const nick = state.nickname;
+  state = { nickname: nick, stars: 0, campaignLevel: 1, leaderboard: {1:[],2:[],3:[],4:[],5:[]} };
+  saveState();
+  document.getElementById('reset-confirm').style.display = 'none';
+  document.getElementById('btn-reset-all').style.display = '';
+  showScreen('home-screen');
+}
+
+// =================== TOUCH-SAFE BIND ===================
+// Bind click + touchend to avoid Android 300ms / IME tap issues
+function tap(el, fn) {
+  if (!el) return;
+  let touched = false;
+  el.addEventListener('touchend', function(e) {
+    e.preventDefault();
+    touched = true;
+    fn(e);
+  }, { passive: false });
+  el.addEventListener('click', function(e) {
+    if (touched) { touched = false; return; }
+    fn(e);
+  });
+}
+
+// =================== INIT ===================
+loadState();
+if (!state.nickname) {
+  showScreen('nickname-screen');
+} else {
+  showScreen('home-screen');
+}
+
+// Nickname screen
+tap(document.getElementById('btn-save-nickname'), saveNickname);
+
+// Home screen
+tap(document.getElementById('btn-campaign'), startCampaign);
+tap(document.getElementById('btn-timed-mode'), () => showScreen('timed-select-screen'));
+tap(document.getElementById('btn-leaderboard'), () => { showScreen('leaderboard-screen'); renderLeaderboard(); });
+tap(document.getElementById('btn-settings'), () => showScreen('settings-screen'));
+
+// Timed select
+tap(document.getElementById('back-from-timed'), () => showScreen('home-screen'));
+document.querySelectorAll('#timed-select-screen .difficulty-btn').forEach(btn => {
+  tap(btn, () => startTimed(parseInt(btn.dataset.diff)));
+});
+
+// Game screen
+tap(document.getElementById('btn-exit-game'), exitGame);
+tap(document.getElementById('pause-btn'), togglePause);
+tap(document.getElementById('btn-resume'), togglePause);
+tap(document.getElementById('btn-submit'), submitAnswer);
+document.querySelectorAll('.num-btn').forEach(btn => {
+  tap(btn, () => inputNum(parseInt(btn.dataset.num)));
+});
+
+// Leaderboard
+tap(document.getElementById('back-from-lb'), () => showScreen('home-screen'));
+document.querySelectorAll('.lb-tab').forEach(btn => {
+  tap(btn, () => selectLbTab(parseInt(btn.dataset.diff)));
+});
+
+// Settings
+tap(document.getElementById('btn-switch-user'), () => {
+  // Save all user profiles keyed by nickname
+  const profiles = JSON.parse(localStorage.getItem('sudoku_profiles') || '{}');
+  if (state.nickname) profiles[state.nickname] = state;
+  try { localStorage.setItem('sudoku_profiles', JSON.stringify(profiles)); } catch(e) {}
+  // Reset to blank nickname so nickname screen shows
+  state = { nickname: '', stars: 0, campaignLevel: 1, leaderboard: {1:[],2:[],3:[],4:[],5:[]} };
+  saveState();
+  nickValue = '';
+  document.getElementById('nickname-input').value = '';
+  document.getElementById('nickname-error').textContent = '';
+  showScreen('nickname-screen');
+});
+tap(document.getElementById('back-from-settings'), () => showScreen('home-screen'));
+tap(document.getElementById('btn-update-nickname'), updateNickname);
+tap(document.getElementById('btn-reset-all'), () => {
+  document.getElementById('reset-confirm').style.display = '';
+  document.getElementById('btn-reset-all').style.display = 'none';
+});
+tap(document.getElementById('btn-reset-yes'), resetAll);
+tap(document.getElementById('btn-reset-no'), () => {
+  document.getElementById('reset-confirm').style.display = 'none';
+  document.getElementById('btn-reset-all').style.display = '';
+});
+
+// Celebration
+tap(document.getElementById('cel-btn'), celebrationNext);
+</script>
+</body>
+</html>
